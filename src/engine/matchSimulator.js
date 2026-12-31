@@ -222,7 +222,7 @@ export function simulateMatch({
         }
 
         const isFgBoom = userImp.id === 'fb_boomer';
-        const isBeast = userImp.id === 'fb_beast';
+        const isBeast = userImp.id === 'fb_catchme';
         if (!isFgBoom && !isBeast) {
           uAtt++;
           uComp++;

@@ -9,9 +9,9 @@ const APP_HOST = 'appassets.bigwindynasty.local';
 export function MobileConnectModal({ save, activeSport = 'football', onImportSave, onClose, onNotify }) {
   const [selectedSport, setSelectedSport] = useState(activeSport);
   const [serverInfo, setServerInfo] = useState({
-    httpsUrl: 'https://scofather.github.io/big-win-dynasty',
-    lanUrl: 'http://192.168.1.42:4895',
-    tailscaleUrl: 'http://100.119.151.8:4895'
+    httpsUrl: '',
+    lanUrl: '',
+    tailscaleUrl: ''
   });
   const [routeMode, setRouteMode] = useState('https'); // 'https' | 'lan' | 'tailscale'
   const [qrApkDataUrl, setQrApkDataUrl] = useState('');
@@ -24,27 +24,39 @@ export function MobileConnectModal({ save, activeSport = 'football', onImportSav
     fetch('./api/mobile-info')
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (data?.lanUrl) {
-          setServerInfo((prev) => ({ ...prev, ...data }));
+        if (data && (data.lanUrl || data.httpsUrl || data.tailscaleUrl)) {
+          setServerInfo({
+            httpsUrl: data.httpsUrl || '',
+            lanUrl: data.lanUrl || '',
+            tailscaleUrl: data.tailscaleUrl || ''
+          });
         }
       })
       .catch(() => {});
   }, []);
 
   const sp = SPORTS[selectedSport] || SPORTS.football;
+  const hasCompanionServer = Boolean(serverInfo.httpsUrl || serverInfo.lanUrl || serverInfo.tailscaleUrl);
   const baseHost =
-    routeMode === 'https'
-      ? serverInfo.httpsUrl || 'https://scofather.github.io/big-win-dynasty'
-      : routeMode === 'tailscale' && serverInfo.tailscaleUrl
-        ? serverInfo.tailscaleUrl
-        : serverInfo.lanUrl;
-  const apkLink = `${baseHost}/${sp.apkFileName}`;
-  const webLink = `${baseHost}/?sport=${sp.id}`;
+    (routeMode === 'https' && serverInfo.httpsUrl) ||
+    (routeMode === 'tailscale' && serverInfo.tailscaleUrl) ||
+    serverInfo.lanUrl ||
+    serverInfo.httpsUrl ||
+    serverInfo.tailscaleUrl ||
+    '';
+  const apkLink = baseHost ? `${baseHost}/${sp.apkFileName}` : '';
+  const webLink = baseHost
+    ? `${baseHost}/?sport=${sp.id}`
+    : new URL(`./?sport=${sp.id}`, window.location.href).href;
 
   useEffect(() => {
-    QRCode.toDataURL(apkLink, { width: 210, margin: 1, color: { dark: '#0f172a', light: '#ffffff' } })
-      .then(setQrApkDataUrl)
-      .catch(() => {});
+    if (apkLink) {
+      QRCode.toDataURL(apkLink, { width: 210, margin: 1, color: { dark: '#0f172a', light: '#ffffff' } })
+        .then(setQrApkDataUrl)
+        .catch(() => {});
+    } else {
+      setQrApkDataUrl('');
+    }
     QRCode.toDataURL(webLink, { width: 210, margin: 1, color: { dark: '#0f172a', light: '#ffffff' } })
       .then(setQrWebDataUrl)
       .catch(() => {});
@@ -55,13 +67,18 @@ export function MobileConnectModal({ save, activeSport = 'football', onImportSav
     const { protocol, hostname } = window.location;
     if (protocol.startsWith('http') && hostname !== APP_HOST) return '/api/save';
     const hub = routeMode === 'tailscale' && serverInfo.tailscaleUrl ? serverInfo.tailscaleUrl : serverInfo.lanUrl;
-    return `${hub}/api/save`;
+    return hub ? `${hub}/api/save` : null;
   }
 
   async function handlePushSaveToHub() {
+    const url = hubSaveUrl();
+    if (!url) {
+      onNotify('⚠️ Companion PC Hub unavailable — use Copy Save Code below!');
+      return;
+    }
     setSyncing(true);
     try {
-      const res = await fetch(hubSaveUrl(), {
+      const res = await fetch(url, {
         signal: AbortSignal.timeout(8000),
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -77,9 +94,14 @@ export function MobileConnectModal({ save, activeSport = 'football', onImportSav
   }
 
   async function handlePullSaveFromHub() {
+    const url = hubSaveUrl();
+    if (!url) {
+      onNotify('⚠️ Companion PC Hub unavailable — paste a Save Code below!');
+      return;
+    }
     setSyncing(true);
     try {
-      const res = await fetch(hubSaveUrl(), { signal: AbortSignal.timeout(8000) });
+      const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
       if (!res.ok) throw new Error('No save on hub');
       const remoteSave = await res.json();
       if (remoteSave?.franchises) {
@@ -164,33 +186,39 @@ export function MobileConnectModal({ save, activeSport = 'football', onImportSav
         </div>
 
         {/* Network Selector */}
-        <div className="flex items-center justify-between flex-wrap gap-2 bg-slate-100 border border-slate-200 rounded-2xl px-4 py-2 text-xs font-bold text-slate-800">
-          <span className="flex items-center gap-1.5">
-            <Wifi className="w-4 h-4 text-emerald-700" /> Connection Route:
-          </span>
-          <div className="flex gap-2 flex-wrap">
-            <button
-              onClick={() => setRouteMode('https')}
-              className={`bw-btn px-3 py-1 font-bigwin text-xs ${routeMode === 'https' ? 'bw-btn-gold' : 'bw-btn-blue'}`}
-            >
-              🔒 CLOUD HTTPS (24/7)
-            </button>
-            <button
-              onClick={() => setRouteMode('lan')}
-              className={`bw-btn px-3 py-1 font-bigwin text-xs ${routeMode === 'lan' ? 'bw-btn-gold' : 'bw-btn-blue'}`}
-            >
-              HOME WI-FI ({serverInfo.lanUrl.replace('http://', '')})
-            </button>
-            {serverInfo.tailscaleUrl && (
-              <button
-                onClick={() => setRouteMode('tailscale')}
-                className={`bw-btn px-3 py-1 font-bigwin text-xs ${routeMode === 'tailscale' ? 'bw-btn-gold' : 'bw-btn-blue'}`}
-              >
-                TAILSCALE ({serverInfo.tailscaleUrl.replace('http://', '')})
-              </button>
-            )}
+        {hasCompanionServer && (
+          <div className="flex items-center justify-between flex-wrap gap-2 bg-slate-100 border border-slate-200 rounded-2xl px-4 py-2 text-xs font-bold text-slate-800">
+            <span className="flex items-center gap-1.5">
+              <Wifi className="w-4 h-4 text-emerald-700" /> Connection Route:
+            </span>
+            <div className="flex gap-2 flex-wrap">
+              {serverInfo.httpsUrl && (
+                <button
+                  onClick={() => setRouteMode('https')}
+                  className={`bw-btn px-3 py-1 font-bigwin text-xs ${routeMode === 'https' ? 'bw-btn-gold' : 'bw-btn-blue'}`}
+                >
+                  🔒 CLOUD HTTPS (24/7)
+                </button>
+              )}
+              {serverInfo.lanUrl && (
+                <button
+                  onClick={() => setRouteMode('lan')}
+                  className={`bw-btn px-3 py-1 font-bigwin text-xs ${routeMode === 'lan' ? 'bw-btn-gold' : 'bw-btn-blue'}`}
+                >
+                  HOME WI-FI ({serverInfo.lanUrl.replace('http://', '')})
+                </button>
+              )}
+              {serverInfo.tailscaleUrl && (
+                <button
+                  onClick={() => setRouteMode('tailscale')}
+                  className={`bw-btn px-3 py-1 font-bigwin text-xs ${routeMode === 'tailscale' ? 'bw-btn-gold' : 'bw-btn-blue'}`}
+                >
+                  TAILSCALE ({serverInfo.tailscaleUrl.replace('http://', '')})
+                </button>
+              )}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Two Side-by-Side QR Options for the Selected Standalone Sport Game */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -210,13 +238,19 @@ export function MobileConnectModal({ save, activeSport = 'football', onImportSav
                 Standalone {sp.name} app (Package: <code>{sp.packageName}</code>).
               </p>
             </div>
-            <a
-              href={apkLink}
-              download
-              className="bw-btn bw-btn-green w-full py-2.5 font-bigwin text-sm flex items-center justify-center gap-1.5"
-            >
-              <Download className="w-4 h-4" /> DOWNLOAD {sp.shortName.toUpperCase()} APK
-            </a>
+            {apkLink ? (
+              <a
+                href={apkLink}
+                download
+                className="bw-btn bw-btn-green w-full py-2.5 font-bigwin text-sm flex items-center justify-center gap-1.5"
+              >
+                <Download className="w-4 h-4" /> DOWNLOAD {sp.shortName.toUpperCase()} APK
+              </a>
+            ) : (
+              <div className="w-full py-2.5 px-3 rounded-xl bg-slate-200 text-slate-600 font-bigwin text-xs">
+                APK download unavailable without companion server
+              </div>
+            )}
           </div>
 
           {/* Option 2: Instant Wi-Fi / Launch Separate Sport Game */}
@@ -236,7 +270,7 @@ export function MobileConnectModal({ save, activeSport = 'football', onImportSav
               </p>
             </div>
             <a
-              href={`/?sport=${sp.id}`}
+              href={`./?sport=${sp.id}`}
               className="bw-btn bw-btn-gold w-full py-2.5 font-bigwin text-sm flex items-center justify-center gap-1.5"
             >
               <Smartphone className="w-4 h-4" /> LAUNCH {sp.gameTitle}
