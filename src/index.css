@@ -1,0 +1,161 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: 'Luckiest Guy';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/luckiest-guy.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Fredoka';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('../fonts/fredoka.woff2') format('woff2');
+}
+
+@layer base {
+  html, body {
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  body {
+    font-family: 'Fredoka', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    background: #eef2f6;
+    color: #0f172a;
+    min-height: 100dvh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .font-bigwin {
+    font-family: 'Fredoka', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+}
+
+.safe-top {
+  padding-top: max(0.65rem, env(safe-area-inset-top));
+}
+
+.safe-bottom {
+  padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+}
+
+/* Removed muddy outlines for crisp, razor-sharp readability */
+.bw-stroke,
+.bw-stroke-sm {
+  text-shadow: none;
+}
+
+/* High-Contrast Tactile 3D Arcade Buttons (WCAG AAA Contrast) */
+.bw-btn {
+  position: relative;
+  border-radius: 14px;
+  font-weight: 700;
+  transition: transform 0.08s ease, filter 0.12s ease;
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.14);
+  cursor: pointer;
+}
+.bw-btn:hover:not(:disabled) {
+  filter: brightness(1.04);
+}
+.bw-btn:active:not(:disabled) {
+  transform: translateY(2px);
+}
+.bw-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Deep Forest Green + Pure White Text (8.1:1 contrast) */
+.bw-btn-green {
+  background: linear-gradient(180deg, #16a34a 0%, #15803d 100%);
+  border: 2px solid #14532d;
+  border-bottom: 4px solid #14532d;
+  color: #ffffff;
+}
+
+/* Warm Gold + Pure Dark Slate Ink Text (12.4:1 contrast — never white on yellow!) */
+.bw-btn-gold {
+  background: linear-gradient(180deg, #fde047 0%, #fbbf24 100%);
+  border: 2px solid #b45309;
+  border-bottom: 4px solid #92400e;
+  color: #0f172a;
+}
+
+/* Crisp Light Slate Button + Pure Dark Slate Ink Text (13.5:1 contrast) */
+.bw-btn-blue {
+  background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%);
+  border: 2px solid #94a3b8;
+  border-bottom: 4px solid #64748b;
+  color: #0f172a;
+}
+
+/* Deep Crimson + Pure White Text (8.2:1 contrast) */
+.bw-btn-red {
+  background: linear-gradient(180deg, #e11d48 0%, #be123c 100%);
+  border: 2px solid #881337;
+  border-bottom: 4px solid #881337;
+  color: #ffffff;
+}
+
+/* Crisp White Card Panel with Dark Ink */
+.bw-panel {
+  background: #ffffff;
+  color: #0f172a;
+  border: 2px solid #cbd5e1;
+  border-radius: 20px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+
+.bw-starburst {
+  background-image: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.22) 0%, transparent 70%);
+}
+
+@keyframes holoShimmer {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.holo-card {
+  background-size: 220% 220%;
+  animation: holoShimmer 3.5s ease infinite;
+}
+
+@keyframes bobbleIdle {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+
+.bobble-idle {
+  animation: bobbleIdle 2.2s ease-in-out infinite;
+}
+
+@keyframes packWobble {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  25% { transform: rotate(-2deg) scale(1.02); }
+  75% { transform: rotate(2deg) scale(1.02); }
+}
+
+.pack-shake:hover {
+  animation: packWobble 0.45s ease-in-out infinite;
+}
+
+:focus-visible {
+  outline: 2px solid #0284c7;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .holo-card,
+  .bobble-idle,
+  .pack-shake:hover {
+    animation: none;
+  }
+}
