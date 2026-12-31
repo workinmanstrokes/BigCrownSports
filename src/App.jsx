@@ -164,10 +164,69 @@ export function App() {
     setActiveMatch(null);
     playCoinSfx();
 
+    const sId = matchResult.sportId;
+    const sp = SPORTS[sId];
+    const currentFr = save.franchises[sId];
+    const nextBowl = { ...currentFr.dailyBowl, teams: currentFr.dailyBowl.teams.map((t) => ({ ...t })) };
+    let bowlBonusCoins = 0;
+    let bowlBonusBucks = 0;
+    let newTrophy = 0;
+    let bowlNotice = null;
+
+    if (ctx?.mode === 'bowl' && nextBowl.gamesPlayed < nextBowl.maxGames) {
+      nextBowl.gamesPlayed += 1;
+      const uRow = nextBowl.teams.find((t) => t.isUser);
+      if (uRow) {
+        if (matchResult.userWon) {
+          uRow.wins += 1;
+          uRow.pts += 3;
+        } else {
+          uRow.losses += 1;
+        }
+        uRow.pf += matchResult.finalUserScore;
+        uRow.pa += matchResult.finalOppScore;
+        uRow.ovr = matchResult.userOvr;
+      }
+
+      const rivals = nextBowl.teams.filter((t) => !t.isUser);
+      for (let i = 0; i < rivals.length; i += 2) {
+        const a = rivals[i];
+        const b = rivals[i + 1];
+        if (!a || !b) continue;
+        const aWin = Math.random() < 0.5 + (a.ovr - b.ovr) * 0.015;
+        const hi = sp.id === 'basketball' ? 106 : sp.id === 'football' ? 27 : 4;
+        const lo = sp.id === 'basketball' ? 98 : sp.id === 'football' ? 20 : 2;
+        if (aWin) {
+          a.wins += 1; a.pts += 3; a.pf += hi; a.pa += lo;
+          b.losses += 1; b.pf += lo; b.pa += hi;
+        } else {
+          b.wins += 1; b.pts += 3; b.pf += hi; b.pa += lo;
+          a.losses += 1; a.pf += lo; a.pa += hi;
+        }
+      }
+      nextBowl.teams.sort((a, b) => b.pts - a.pts || (b.pf - b.pa) - (a.pf - a.pa));
+
+      if (nextBowl.gamesPlayed >= nextBowl.maxGames && !nextBowl.completedRewardClaimed) {
+        nextBowl.completedRewardClaimed = true;
+        const rank = nextBowl.teams.findIndex((t) => t.isUser) + 1;
+        if (rank === 1) {
+          bowlBonusCoins = 3000;
+          bowlBonusBucks = 65;
+          newTrophy = 1;
+          bowlNotice = `🏆 ${sp.gameTitle} CROWN CUP CHAMPION! +3,000 Coins & +65 Crown Gems!`;
+        } else if (rank <= 3) {
+          bowlBonusCoins = 1400;
+          bowlBonusBucks = 28;
+          bowlNotice = `🥈 Daily Crown Cup #${rank} Finish! +1,400 Coins & +28 Crown Gems!`;
+        } else {
+          bowlBonusCoins = 600;
+          bowlBonusBucks = 12;
+        }
+      }
+    }
+
     setSave((prev) => {
-      const sId = matchResult.sportId;
       const fr = prev.franchises[sId];
-      const sp = SPORTS[sId];
       const starterIds = new Set(Object.values(fr.lineup));
       const updatedRoster = fr.roster.map((plr) =>
         starterIds.has(plr.id)
@@ -182,63 +241,6 @@ export function App() {
       const validSelected = fr.selectedImpactIds.filter((id) =>
         nextImpactDeck.some((i) => i.instanceId === id)
       );
-
-      let nextBowl = { ...fr.dailyBowl, teams: fr.dailyBowl.teams.map((t) => ({ ...t })) };
-      let bowlBonusCoins = 0;
-      let bowlBonusBucks = 0;
-      let newTrophy = 0;
-
-      if (ctx?.mode === 'bowl' && nextBowl.gamesPlayed < nextBowl.maxGames) {
-        nextBowl.gamesPlayed += 1;
-        const uRow = nextBowl.teams.find((t) => t.isUser);
-        if (uRow) {
-          if (matchResult.userWon) {
-            uRow.wins += 1;
-            uRow.pts += 3;
-          } else {
-            uRow.losses += 1;
-          }
-          uRow.pf += matchResult.finalUserScore;
-          uRow.pa += matchResult.finalOppScore;
-          uRow.ovr = matchResult.userOvr;
-        }
-
-        const rivals = nextBowl.teams.filter((t) => !t.isUser);
-        for (let i = 0; i < rivals.length; i += 2) {
-          const a = rivals[i];
-          const b = rivals[i + 1];
-          if (!a || !b) continue;
-          const aWin = Math.random() < 0.5 + (a.ovr - b.ovr) * 0.015;
-          const hi = sp.id === 'basketball' ? 106 : sp.id === 'football' ? 27 : 4;
-          const lo = sp.id === 'basketball' ? 98 : sp.id === 'football' ? 20 : 2;
-          if (aWin) {
-            a.wins += 1; a.pts += 3; a.pf += hi; a.pa += lo;
-            b.losses += 1; b.pf += lo; b.pa += hi;
-          } else {
-            b.wins += 1; b.pts += 3; b.pf += hi; b.pa += lo;
-            a.losses += 1; a.pf += lo; a.pa += hi;
-          }
-        }
-        nextBowl.teams.sort((a, b) => b.pts - a.pts || (b.pf - b.pa) - (a.pf - a.pa));
-
-        if (nextBowl.gamesPlayed >= nextBowl.maxGames && !nextBowl.completedRewardClaimed) {
-          nextBowl.completedRewardClaimed = true;
-          const rank = nextBowl.teams.findIndex((t) => t.isUser) + 1;
-          if (rank === 1) {
-            bowlBonusCoins = 3000;
-            bowlBonusBucks = 65;
-            newTrophy = 1;
-            setTimeout(() => notify(`🏆 ${sp.gameTitle} CROWN CUP CHAMPION! +3,000 Coins & +65 Crown Gems!`), 250);
-          } else if (rank <= 3) {
-            bowlBonusCoins = 1400;
-            bowlBonusBucks = 28;
-            setTimeout(() => notify(`🥈 Daily Crown Cup #${rank} Finish! +1,400 Coins & +28 Crown Gems!`), 250);
-          } else {
-            bowlBonusCoins = 600;
-            bowlBonusBucks = 12;
-          }
-        }
-      }
 
       const hofMult = 1 + sportHofList.length * 0.03;
       const earnedCoins = Math.round((matchResult.userWon ? 650 : 260) * hofMult) + bowlBonusCoins;
@@ -268,6 +270,10 @@ export function App() {
         }
       };
     });
+
+    if (bowlNotice) {
+      setTimeout(() => notify(bowlNotice), 250);
+    }
   }
 
   function handleEquipStarter(card) {
@@ -380,6 +386,8 @@ export function App() {
 
   function handleRetireOrSell(card) {
     const isHof = card.ovr >= 78 || card.isLegend;
+    const bucks = card.isLegend ? 45 : 18;
+    const cGain = TIER_META[card.tier]?.sellCoins || 120;
     playCoinSfx();
     setSave((prev) => {
       const fr = prev.franchises[card.sportId];
@@ -389,8 +397,6 @@ export function App() {
         nextLineup[card.pos] = rem.find((r) => r.pos === card.pos)?.id || null;
       }
       if (isHof) {
-        const bucks = card.isLegend ? 45 : 18;
-        notify(`🏛️ ${card.name} retired into Hall of Fame! (+${bucks} Crown Gems!)`);
         return {
           ...prev,
           bigBucks: prev.bigBucks + bucks,
@@ -401,14 +407,17 @@ export function App() {
           franchises: { ...prev.franchises, [card.sportId]: { ...fr, roster: rem, lineup: nextLineup } }
         };
       }
-      const cGain = TIER_META[card.tier]?.sellCoins || 120;
-      notify(`Traded in ${card.name} for +${cGain} Coins.`);
       return {
         ...prev,
         coins: prev.coins + cGain,
         franchises: { ...prev.franchises, [card.sportId]: { ...fr, roster: rem, lineup: nextLineup } }
       };
     });
+    if (isHof) {
+      notify(`🏛️ ${card.name} retired into Hall of Fame! (+${bucks} Crown Gems!)`);
+    } else {
+      notify(`Traded in ${card.name} for +${cGain} Coins.`);
+    }
   }
 
   function handleBuyPack(pack, currency) {
